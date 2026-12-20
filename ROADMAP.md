@@ -31,6 +31,7 @@ To repeat the extra driver check in a development environment, run `uv pip insta
 ## 3. Simplify the update path and protect cached data
 
 - [x] Extract YAML loading and display calculations. Preserve the existing window bounds and dashed line behaviour until Phase 4.
+- [x] Check the public feeds on 20 December 2026 in region B. Import and export returned current rates. Both fuels on `SILVER-VAR-22-10-21` returned no rates. Both on `SILVER-26-12-18` returned current rates. Regional and national carbon responses were empty, so successful carbon parsing was tested with fixtures.
 
 - [ ] Introduce one update command that loads configuration, reads the cache, fetches missing or overdue data, then renders. Keep the existing scripts and `--conf` option working during migration.
 - [ ] Separate configuration, API access, SQLite queries, calculations and display rendering into small modules. Keep hardware imports inside the hardware-specific code. Let the command-line entry point handle errors and exit codes.
