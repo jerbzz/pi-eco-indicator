@@ -9,7 +9,7 @@ Work in small, reviewable commits. Keep refactoring separate from behaviour chan
 - [x] Run Pylint and unittest independently in GitHub Actions. The initial suite has 25 tests covering configuration, offline API responses, SQLite, command-line scripts and displays.
 - [x] Upload 11 PNG previews per successful baseline run. Inky previews capture the Pillow frames sent to the driver. The Blinkt! preview illustrates the requested LED colours at full brightness. [#31](https://github.com/jerbzz/pi-eco-indicator/issues/31)
 - [x] Preserve [all 11 reference images](tests/baseline) from commit `b997932` on Windows with Python 3.11 and Pillow 9.5.0. Compare decoded pixels on every run. Tests also check rotation, ink indices, border and LED commands.
-- [x] Record the two exceptions in the error-only Pylint pass for `eco_indicator.py`. E0606 covers mode-dependent values in Blinkt! and forecast rendering and resolution-dependent scaling in both Inky renderers. Remove it as those branches gain explicit fallbacks. E0611 affects dynamically exported `RobotoMedium` and `RobotoBlack`. The full pass still reports both diagnostics.
+- [x] Remove the E0606 Pylint exception after consolidating display scaling and mode selection. The error-only pass for `eco_indicator.py` still ignores `font_roboto` because E0611 cannot resolve the dynamically exported `RobotoMedium` and `RobotoBlack`. The full pass still reports it.
 
 From the repository root, run `uv venv --python 3.11`, then `uv pip install -r tests/requirements.txt`. On OneDrive add `--link-mode copy` to the install command. Run `.venv/Scripts/python.exe -m unittest discover -s tests -v -b` on Windows or `.venv/bin/python -m unittest discover -s tests -v -b` on Linux. No GPIO libraries are needed.
 
@@ -40,7 +40,7 @@ To repeat the extra driver check in a development environment, run `uv pip insta
 - [x] Limit network waits to 20 seconds per update, shared between Tracker fuels. Retry transient failures up to twice with one and two second delays. Keep valid cached readings.
 - [x] Handle partial and empty feeds. Report the latest end time from usable rows. Close configuration files, responses and database connections on success and failure.
 
-**Phase 3 checkpoint** — The 44 tests cover repeated imports, delayed responses, individual Tracker fuel failures and offline switches. A failed refresh uses matching valid data or shows "No current data" on Inky and clears Blinkt! LEDs. The combined command was exercised against live feeds with temporary SQLite storage and a simulated Inky. [#21](https://github.com/jerbzz/pi-eco-indicator/issues/21)
+**Phase 3 checkpoint** — The 45 tests cover repeated imports, delayed responses, individual Tracker fuel failures and offline switches. A failed refresh uses matching valid data or shows "No current data" on Inky and clears Blinkt! LEDs. The combined command was exercised against live feeds with temporary SQLite storage and a simulated Inky. [#21](https://github.com/jerbzz/pi-eco-indicator/issues/21)
 
 ## 4. Correct calculations and display behaviour
 

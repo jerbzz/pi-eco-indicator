@@ -27,22 +27,13 @@ def update_blinkt(conf: dict, blinkt_data: list[Slot], demo: bool):
 
     else:
 
-        if conf['Mode'] == "carbon":
-            short_unit = "g"
-            data_name = "Carbon"
-
-        if conf['Mode'] == "agile_import":
-            short_unit = "p"
-            data_name = "Price"
-
-        if conf['Mode'] == "agile_export":
-            short_unit = "p"
-            data_name = "Export"
-
-        if conf['Mode'] == "tracker":
-            short_unit = "p"
-            data_name = "Tracker"
+        if conf["Mode"] == "tracker":
             raise ValueError("Tracker not yet implemented on Blinkt!")
+        short_unit, data_name = {
+            "carbon": ("g", "Carbon"),
+            "agile_import": ("p", "Price"),
+            "agile_export": ("p", "Export"),
+        }[conf["Mode"]]
 
         slots_per_pixel = conf['Blinkt']['SlotsPerPixel']
 
@@ -70,14 +61,35 @@ def update_blinkt(conf: dict, blinkt_data: list[Slot], demo: bool):
         blinkt.set_clear_on_exit(False)
         blinkt.show()
 
+
+def _inky_display():
+    """Detect the configured hardware only when an Inky command runs."""
+    from inky.auto import auto
+    from inky.eeprom import read_eeprom
+
+    if read_eeprom() is None:
+        raise ValueError("Inky pHAT display not found")
+    try:
+        return auto(ask_user=False, verbose=True)
+    except TypeError as error:
+        raise ValueError("Update the Inky library to >= v1.1.0") from error
+
+
+def _scale(resolution):
+    """Font, horizontal and vertical scale factors for each known display."""
+    scales = {(212, 104): (1, 1, 1), (250, 122): (1.2, 1.25, 1.25),
+              (800, 480): (2, 3, 2)}
+    if resolution not in scales:
+        raise ValueError(f"Unsupported Inky resolution {resolution}")
+    return scales[resolution]
+
+
 def update_inky_tracker(conf: dict, inky_data: list[Slot], demo: bool):
     """Show today and any available tomorrow prices from the selected Tracker feeds."""
 
     from datetime import datetime
     from PIL import Image, ImageFont, ImageDraw
     from font_roboto import RobotoMedium, RobotoBlack
-    from inky.auto import auto
-    from inky.eeprom import read_eeprom
 
     def price_diff_to_symbol(price_today: float, price_tomorrow: float) -> tuple[str, int]:
 
@@ -100,38 +112,10 @@ def update_inky_tracker(conf: dict, inky_data: list[Slot], demo: bool):
     if demo:
         raise ValueError("Demo mode not implemented!")
 
-    inky_eeprom = read_eeprom()
-
-    if inky_eeprom is None:
-        raise ValueError("Error: Inky pHAT display not found")
-
-    try:
-        # detect display type automatically
-        inky_display = auto(ask_user=False, verbose=True)
-    except TypeError as inky_version:
-        raise TypeError("You need to update the Inky library to >= v1.1.0") from inky_version
-
-    img = Image.new("P", (inky_display.WIDTH, inky_display.HEIGHT), inky_display.WHITE)
+    inky_display = _inky_display()
+    font_scale_factor, x_scale_factor, y_scale_factor = _scale(inky_display.resolution)
+    img = Image.new("P", inky_display.resolution, inky_display.WHITE)
     draw = ImageDraw.Draw(img)
-
-    # deal with scaling for newer SSD1608 pHATs
-    if inky_display.resolution == (250, 122):
-        font_scale_factor = 1.2
-        x_scale_factor = 1.25
-        y_scale_factor = 1.25
-
-    # original Inky pHAT
-    if inky_display.resolution == (212, 104):
-        font_scale_factor = 1
-        x_scale_factor = 1
-        y_scale_factor = 1
-
-    # Inky Impression 7.3
-    if inky_display.resolution == (800, 480):
-        font_scale_factor = 2
-        x_scale_factor = 3
-        y_scale_factor = 2
-        graph_x_width = 126 * x_scale_factor    
 
     today = datetime.now().date()
     date_string = f"{today:%a} {today.day} {today:%b}"
@@ -238,67 +222,22 @@ def update_inky(conf: dict, inky_data: list[Slot], demo: bool):
     from tzlocal import get_localzone
     from PIL import Image, ImageFont, ImageDraw
     from font_roboto import RobotoMedium, RobotoBlack
-    from inky.auto import auto
-    from inky.eeprom import read_eeprom
-
-    inky_eeprom = read_eeprom()
-
-    if inky_eeprom is None:
-        raise ValueError("Error: Inky pHAT display not found")
 
     local_tz = get_localzone()
-
-    try:
-        # detect display type automatically
-        inky_display = auto(ask_user=False, verbose=True)
-    except TypeError as inky_version:
-        raise TypeError("You need to update the Inky library to >= v1.1.0") from inky_version
-    #make an image framebuffer, explicit background colour of white (required for some Inky displays)
-    img = Image.new("P", (inky_display.WIDTH, inky_display.HEIGHT), inky_display.WHITE)
+    inky_display = _inky_display()
+    font_scale_factor, x_scale_factor, y_scale_factor = _scale(inky_display.resolution)
+    img = Image.new("P", inky_display.resolution, inky_display.WHITE)
     draw = ImageDraw.Draw(img)
 
-    # deal with scaling for newer SSD1608 pHATs
-    if inky_display.resolution == (250, 122):
-        font_scale_factor = 1.2
-        x_scale_factor = 1.25
-        y_scale_factor = 1.25
-        graph_x_width = 126 * x_scale_factor
-
-    # original Inky pHAT
-    if inky_display.resolution == (212, 104):
-        font_scale_factor = 1
-        x_scale_factor = 1
-        y_scale_factor = 1
-        graph_x_width = 126 * x_scale_factor
-
-    # Inky Impression 7.3
-    if inky_display.resolution == (800, 480):
-        font_scale_factor = 2
-        x_scale_factor = 3
-        y_scale_factor = 2
-        graph_x_width = 126 * x_scale_factor    
-
     data_duration = conf['InkyPHAT']['DataDuration']
-    graph_x_unit = graph_x_width / (data_duration * 2) # half hour slots!
-
-    if conf['Mode'] == "carbon":
-        short_unit = "g"
-        descriptor = "Carbon at "
-        high_value = conf['InkyPHAT']['HighIntensity']
-        format_str = "{:.0f}"
-
-    if conf['Mode'] == "agile_import":
-        short_unit = "p"
-        descriptor = "Price from "
-        high_value = conf['InkyPHAT']['HighPrice']
-        format_str = "{0:.1f}"
-
-
-    if conf['Mode'] == "agile_export":
-        short_unit = "p"
-        descriptor = "Export at "
-        high_value = conf['InkyPHAT']['HighPrice']
-        format_str = "{0:.1f}"
+    graph_x_unit = 126 * x_scale_factor / (data_duration * 2)
+    if conf["Mode"] == "carbon":
+        short_unit, descriptor, format_str = "g", "Carbon at ", "{:.0f}"
+        high_value = conf["InkyPHAT"]["HighIntensity"]
+    else:
+        short_unit, format_str = "p", "{:.1f}"
+        descriptor = "Export at " if conf["Mode"] == "agile_export" else "Price from "
+        high_value = conf["InkyPHAT"]["HighPrice"]
 
     # A partial feed can still tell us the current value. Do not invent
     # the missing slots or pass an empty series to the window calculations.
@@ -586,11 +525,10 @@ def show_unavailable(conf):
         clear_display(conf)
         return
 
-    from inky.auto import auto
     from PIL import Image, ImageDraw, ImageFont
     from font_roboto import RobotoMedium
 
-    screen = auto(ask_user=False, verbose=True)
+    screen = _inky_display()
     image = Image.new("P", screen.resolution, screen.WHITE)
     draw = ImageDraw.Draw(image)
     font = ImageFont.truetype(RobotoMedium, size=18)
@@ -617,16 +555,10 @@ def clear_display(conf: dict):
 
     elif conf['DisplayType'] == 'inkyphat':
 
-        from inky.auto import auto
-        from inky.eeprom import read_eeprom
         from PIL import Image
 
-        inky_eeprom = read_eeprom()
-        if inky_eeprom is None:
-            raise ValueError('Error: Inky pHAT display not found')
-
+        inky_display = _inky_display()
         print('Clearing Inky pHAT display...')
-        inky_display = auto(ask_user=True, verbose=True)
         colours = (inky_display.RED, inky_display.BLACK, inky_display.WHITE)
         img = Image.new("P", (inky_display.WIDTH, inky_display.HEIGHT))
 

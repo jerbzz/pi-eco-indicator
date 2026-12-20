@@ -216,6 +216,14 @@ class DisplayTests(DisplayFixture):
                 with self.assertRaisesRegex(ValueError, "display not found"):
                     render(self.config, [], False)
 
+    def test_unsupported_resolution_fails_before_refresh(self):
+        self.screen.resolution = (400, 300)
+        for render in (eco_indicator.update_inky, eco_indicator.update_inky_tracker):
+            with self.subTest(renderer=render.__name__):
+                with self.assertRaisesRegex(ValueError, "Unsupported Inky resolution"):
+                    render(self.config, [], False)
+        self.screen.show.assert_not_called()
+
     def test_clear(self):
         frames = []
         self.screen.set_image.side_effect = lambda image: frames.append(image.getextrema())
