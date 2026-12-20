@@ -11,6 +11,40 @@ The Inky display looks like this in carbon mode, and very similar in Agile mode.
 
 ![Inky pHAT display in action](https://raw.githubusercontent.com/jerbzz/pi-eco-indicator/main/images/unnamed.jpg)
 
+## Running the v3 development branch
+
+With Python 3.11 or later, the project dependencies and the driver for your display installed, copy `config.yaml.default` to `config.yaml` if you have no local settings yet. Set `DisplayType`, `Mode` and `DNORegion`. The example uses B (East Midlands). Z selects national carbon intensity and only works in carbon mode.
+
+From the project directory run
+
+```sh
+python3 update.py
+```
+
+The command loads the configuration, checks SQLite, fetches any feed whose current reading is missing or was last fetched before this half-hour, then updates the display. A repeat within the same half-hour reuses fresh readings. Use `--conf other.yaml` to select another configuration. Relative paths are resolved from the project directory.
+
+The first run needs a network connection. The cache starts empty and fetches new readings without migrating old data. Changing product, mode or region selects a separate set of readings. If a refresh fails, the display uses valid cached readings for that selection. The forecast stops at the first gap. With too few slots for a graph, Inky shows the current value alone. With no current value, the update command displays “No current data” on Inky or clears Blinkt! and exits with an error.
+
+The existing commands remain available. `python3 store_data.py --print` forces a refresh and prints the API responses. `python3 update_display.py` reads only the cache. `python3 clear_display.py` clears the hardware. Keep just one schedule if you switch to the combined command.
+
+### Octopus product selection
+
+Check your tariff version before relying on prices. These defaults were verified against the [Octopus products API](https://api.octopus.energy/v1/products/) and region B rates on 20 December 2026. Set a product code in YAML if your agreement uses a different version.
+
+| Mode | Optional YAML key | Default product |
+| --- | --- | --- |
+| `agile_import` | `AgileImportProduct` | `AGILE-24-10-01` |
+| `agile_export` | `AgileExportProduct` | `AGILE-OUTGOING-19-05-13` |
+| `tracker` | `TrackerProduct` | `SILVER-26-12-18` for both fuels |
+
+Existing files without these keys use the defaults. The old `AgileCap` setting had no effect and can be removed. All its values still select the default import product unless you set `AgileImportProduct`. The old Tracker code `SILVER-VAR-22-10-21` returned no current prices in the check above.
+
+See the [roadmap](ROADMAP.md) for offline test instructions and outstanding hardware checks.
+
+## Legacy v2 installation and usage
+
+The instructions below refer to the older tagged release and its two-command cron setup.
+
 # Hardware needed
 
 - [Pimoroni Blinkt!](https://shop.pimoroni.com/products/blinkt), or a [Pimoroni Inky pHAT](https://shop.pimoroni.com/products/inky-phat).

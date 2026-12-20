@@ -2,13 +2,10 @@
 Mode: carbon
 # supported modes are "agile_import", "agile_export", "tracker" or "carbon"
 
-AgileCap: 101
-# 35, 55, 78, 100, or 101
-# 35p cap is AGILE-18-02-21 (original Agile)
-# 55p cap is AGILE-22-07-22 (July 2022 update)
-# 78p cap is AGILE-22-08-31 (August 2022 update)
-# 100p cap is AGILE-VAR-22-10-19 (new formula, October 2022, quickly withdrawn)
-# "101p" cap is AGILE-FLEX-22-11-25 (current as of March 2023)
+# Optional Octopus product codes. Uncomment only to select your tariff version.
+# AgileImportProduct: AGILE-24-10-01
+# AgileExportProduct: AGILE-OUTGOING-19-05-13
+# TrackerProduct: SILVER-26-12-18
 
 DisplayType: inkyphat
 # supported display types are "blinkt" or "inkyphat".

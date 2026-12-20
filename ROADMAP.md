@@ -36,7 +36,7 @@ To repeat the extra driver check in a development environment, run `uv pip insta
 - [x] Separate configuration, feed access, SQLite, calculations and rendering. Hardware imports remain in the display module. The CLI reports errors and owns exit status.
 - [x] Key the disposable cache by source, product, region and UTC start time. Store the end time explicitly. Start with an empty `readings` table and fetch fresh data. No migration.
 - [x] Select the current interval and subsequent contiguous readings in UTC order. Render named fields. Test offline mode, region and product changes and expiry during a request. [#25](https://github.com/jerbzz/pi-eco-indicator/issues/25)
-- [ ] Document the new product defaults and how old configurations map to products.
+- [x] Centralise Octopus product codes in `feeds.py`, retire the unused `AgileCap` option and document [defaults and overrides](README.md#octopus-product-selection).
 - [x] Limit network waits to 20 seconds per update, shared between Tracker fuels. Retry transient failures up to twice with one and two second delays. Keep valid cached readings.
 - [x] Handle partial and empty feeds. Report the latest end time from usable rows. Close configuration files, responses and database connections on success and failure.
 
