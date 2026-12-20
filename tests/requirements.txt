@@ -1,5 +1,5 @@
-# Python 3.11. Tracker still calls ImageDraw.textsize, removed in Pillow 10.
-Pillow==9.5.0
+# Exercise current releases locally. CI also checks the Trixie Pillow series.
+Pillow>=11.1
 font-roboto==0.0.1
 PyYAML>=6,<7
 requests>=2.31,<3

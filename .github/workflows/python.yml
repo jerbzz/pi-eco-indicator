@@ -10,21 +10,27 @@ permissions:
 
 jobs:
   checks:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        check: [unittest, pylint]
-    name: ${{ matrix.check }}
+        include:
+          - {check: unittest, os: ubuntu-latest, python: "3.11"}
+          - {check: unittest, os: ubuntu-latest, python: "3.13", pillow: "Pillow==11.1.0"}
+          - {check: unittest, os: ubuntu-latest, python: "3.13"}
+          - {check: unittest, os: ubuntu-latest, python: "3.14"}
+          - {check: unittest, os: windows-latest, python: "3.13"}
+          - {check: pylint, os: ubuntu-latest, python: "3.13"}
+    name: ${{ matrix.check }} / ${{ matrix.os }} / ${{ matrix.python }} / ${{ matrix.pillow || 'latest' }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
         with:
-          python-version: "3.11"
+          python-version: ${{ matrix.python }}
           cache: pip
           cache-dependency-path: tests/requirements.txt
-      - run: python -m pip install -r tests/requirements.txt
+      - run: python -m pip install -r tests/requirements.txt ${{ matrix.pillow }}
       - name: Run characterisation tests
         if: matrix.check == 'unittest'
         run: python -m unittest discover -s tests -v -b
@@ -32,7 +38,7 @@ jobs:
         if: always() && matrix.check == 'unittest'
         uses: actions/upload-artifact@v6
         with:
-          name: screen-previews-${{ github.run_attempt }}
+          name: screen-previews-${{ matrix.os }}-${{ matrix.python }}-${{ matrix.pillow || 'latest' }}-${{ github.run_attempt }}
           path: test-images/*.png
           if-no-files-found: error
       - name: Check application and tests

@@ -19,7 +19,8 @@ Compare the native `test-images/` with the references before accepting rendering
 
 - [x] Centre the Tracker date with Pillow's middle-ascender anchor. Check the header bounds on both pHAT sizes. On Windows the 11 previews matched exactly on Pillow 9.5.0 and differed by less than 0.1% per frame on Pillow 13.0.0.
 - [x] Use a portable unpadded Tracker day. Verified 5 and 12 January on Windows and Linux at both display sizes.
-- [ ] Remove the temporary Pillow 9.5.0 pin once previews match. Run the suite on the Python version shipped with Trixie and verify the current Inky driver on real hardware. [#28](https://github.com/jerbzz/pi-eco-indicator/issues/28)
+- [x] Remove the Pillow 9.5.0 pin. The 27 tests pass on Windows with Python 3.11 and Pillow 13, and Python 3.13 with both Pillow 11.1 and 13. CI covers Linux on Python 3.11, 3.13 and 3.14 and Windows on 3.13. One Linux job uses the [Trixie Python](https://packages.debian.org/trixie/python3) and [Pillow](https://packages.debian.org/trixie/python3-pil) versions from PyPI to check compatibility without a Pi.
+- [ ] On Raspberry Pi OS Lite (Trixie), verify driver installation and actual refreshes on each pHAT with the same inputs as the previews. Record the Python, Pillow and Inky versions. [#28](https://github.com/jerbzz/pi-eco-indicator/issues/28)
 - [x] Compare SSD1608 and four-colour JD79661 palette mappings. On Windows with Python 3.13 and Pillow 13, Inky 2.8.0's real JD79661 `set_image()` preserved every index in all 14 frames at 250 × 122 with EEPROM and GPIO mocked.
 - [ ] Reproduce [#38](https://github.com/jerbzz/pi-eco-indicator/issues/38) on the affected pHAT. Record the EEPROM variant and driver version, then compare the saved frame, driver buffer and a photograph. The offline check did not reproduce a black background.
 
