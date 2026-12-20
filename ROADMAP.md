@@ -13,11 +13,11 @@ Work in small, reviewable commits. Keep refactoring separate from behaviour chan
 
 From the repository root, run `uv venv --python 3.11`, then `uv pip install -r tests/requirements.txt`. On OneDrive add `--link-mode copy` to the install command. Run `.venv/Scripts/python.exe -m unittest discover -s tests -v -b` on Windows or `.venv/bin/python -m unittest discover -s tests -v -b` on Linux. No GPIO libraries are needed.
 
-Compare the generated `test-images/` with the references before accepting rendering changes. The automated check allows up to 5% changed pixels for font rasterisation differences. Review small labels separately. Only replace a reference after reviewing and explaining an intentional visual change.
+Compare the native `test-images/` with the references before accepting rendering changes. For automated comparison, render with Pillow's BASIC text layout as used for the references. Allow up to 1% changed pixels for font rasterisation differences. Review small labels separately. Only replace a reference after reviewing and explaining an intentional visual change.
 
 ## 2. Restore compatibility with current Python and Pillow
 
-- [ ] Replace the Tracker date label's `ImageDraw.textsize()` call in `update_inky_tracker()`. Pillow deprecated it in 9.2.0 and removed it in 10.0.0. Use a centred text anchor or account for both offsets returned by `textbbox()`. Check horizontal centring and vertical alignment against the baseline. [Pillow migration guide](https://pillow.readthedocs.io/en/stable/deprecations.html#font-size-and-offset-methods)
+- [x] Centre the Tracker date with Pillow's middle-ascender anchor. Check the header bounds on both pHAT sizes. On Windows the 11 previews matched exactly on Pillow 9.5.0 and differed by less than 0.1% per frame on Pillow 13.0.0.
 - [ ] Replace the platform-specific `%-d` date formatting with a portable unpadded day. Test single- and double-digit dates on Windows and Linux.
 - [ ] Remove the temporary Pillow 9.5.0 pin once previews match. Run the suite on the Python version shipped with Trixie and verify the current Inky driver on real hardware. [#28](https://github.com/jerbzz/pi-eco-indicator/issues/28)
 - [ ] Reproduce the black background fault on the affected Inky model. Compare palette indices, driver output and a photograph of the physical display. [#38](https://github.com/jerbzz/pi-eco-indicator/issues/38)

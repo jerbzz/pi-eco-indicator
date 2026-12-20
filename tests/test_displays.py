@@ -4,11 +4,12 @@ import sys
 import unittest
 from contextlib import redirect_stdout
 from datetime import datetime, timedelta, timezone
+from functools import partial
 from pathlib import Path
 from unittest.mock import Mock, call, patch
 
 import yaml
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont, features
 
 import eco_indicator
 
@@ -39,7 +40,6 @@ def slots(prices):
 
 class DisplayTests(unittest.TestCase):
     def check_preview(self, image, name):
-        image.save(OUTPUT / f"{name}.png")
         with Image.open(BASELINE / f"{name}.png") as reference:
             self.assertEqual(image.size, reference.size)
             # Compare visible pixels, independent of PNG encoding or palette order.
@@ -47,7 +47,7 @@ class DisplayTests(unittest.TestCase):
             actual = image.convert("RGB").tobytes()
             changed = sum(actual[i:i+3] != expected[i:i+3] for i in range(0, len(actual), 3))
             # Allow small differences in glyph rasterisation between FreeType builds.
-            self.assertLessEqual(changed, image.width * image.height * 0.05, name)
+            self.assertLessEqual(changed, image.width * image.height * 0.01, name)
 
     def setUp(self):
         OUTPUT.mkdir(exist_ok=True)
@@ -64,7 +64,7 @@ class DisplayTests(unittest.TestCase):
         self.enterContext(patch("datetime.datetime", FixedClock))
         self.enterContext(patch("tzlocal.get_localzone", return_value=timezone.utc))
 
-    def render(self, mode, rows, name):
+    def render(self, mode, rows, name=None):
         self.config["Mode"] = mode
         self.screen.reset_mock()
         render = eco_indicator.update_inky_tracker if mode == "tracker" else eco_indicator.update_inky
@@ -75,7 +75,16 @@ class DisplayTests(unittest.TestCase):
         image = self.screen.set_image.call_args.args[0].copy()
         # The physical display maps palette indices to ink colours.
         image.putpalette([255, 255, 255, 0, 0, 0, 255, 0, 0])
-        self.check_preview(image, name)
+        if name:
+            image.save(OUTPUT / f"{name}.png")
+            # Keep native previews. Compare with the Windows reference using the
+            # same font layout on systems where Pillow defaults to RAQM.
+            comparison = image
+            if features.check("raqm"):
+                basic = partial(ImageFont.truetype, layout_engine=ImageFont.Layout.BASIC)
+                with patch.object(ImageFont, "truetype", basic):
+                    comparison, _ = self.render(mode, rows)
+            self.check_preview(comparison, name)
         self.assertEqual(image.size, self.screen.resolution)
         self.assertEqual(image.getextrema(), (0, 2))
         self.assertGreater(image.histogram()[1], 0)
@@ -104,8 +113,25 @@ class DisplayTests(unittest.TestCase):
         self.screen.set_border.assert_called_once_with(0)
 
     def test_current_short_forecast_error(self):
-        with self.assertRaisesRegex(ValueError, "empty sequence"):
+        with self.assertRaisesRegex(ValueError, r"max\(\).*empty"):
             eco_indicator.update_inky(self.config, slots(PRICES[:6]), False)
+
+    def test_tracker_date(self):
+        for width, height in ((212, 104), (250, 122)):
+            self.screen.WIDTH, self.screen.HEIGHT = self.screen.resolution = (width, height)
+            for day in (5, 12):
+                date = START.replace(day=day)
+                rows = [(f"{date:%Y-%m-%d} 00:00:00", 23.4, None, 6.1)]
+                with self.subTest(width=width, day=day), patch.object(sys.modules[__name__],
+                                                                     "START", date):
+                    image, log = self.render("tracker", rows)
+                    self.assertIn(f"Today is {date:%a} {day} {date:%b %Y}", log)
+                    # Exclude Gas, Elec and the vertical divider.
+                    header = image.crop((50, 0, width - 50, 20))
+                    left, top, right, bottom = header.getbbox()
+                    self.assertLessEqual(abs(left + right - header.width), 2)
+                    self.assertIn(top, range(2, 6))
+                    self.assertLess(bottom, header.height)
 
     def test_tracker(self):
         today = ("2026-01-12 00:00:00", 23.4, None, 6.1)
@@ -157,6 +183,7 @@ class DisplayTests(unittest.TestCase):
         for command in calls:
             index, red, green, blue, _ = command.args
             draw.ellipse((40*index+4, 4, 40*index+35, 35), fill=(red, green, blue))
+        image.save(OUTPUT / "blinkt.png")
         self.check_preview(image, "blinkt")
 
     def test_blinkt_carbon_threshold(self):

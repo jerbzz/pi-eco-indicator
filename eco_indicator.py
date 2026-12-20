@@ -220,9 +220,9 @@ def update_inky_tracker(conf: dict, inky_data: dict, demo: bool):
     draw.text((x_pos, y_pos), "Elec", inky_display.BLACK, font)
 
     font = ImageFont.truetype(RobotoBlack, size=int(15 * font_scale_factor))
-    width, height = draw.textsize(date_string, font)
-    x_pos = (inky_display.WIDTH / 2) - (width / 2)
-    draw.text((x_pos, y_pos), date_string, inky_display.BLACK, font)
+    # Centre horizontally and keep the same ascender line as the side labels.
+    draw.text((inky_display.WIDTH // 2, y_pos), date_string, inky_display.BLACK, font,
+              anchor="ma")
 
     # draw separator line
 
