@@ -18,11 +18,12 @@ Compare the native `test-images/` with the references before accepting rendering
 ## 2. Restore compatibility with current Python and Pillow
 
 - [x] Centre the Tracker date with Pillow's middle-ascender anchor. Check the header bounds on both pHAT sizes. On Windows the 11 previews matched exactly on Pillow 9.5.0 and differed by less than 0.1% per frame on Pillow 13.0.0.
-- [ ] Replace the platform-specific `%-d` date formatting with a portable unpadded day. Test single- and double-digit dates on Windows and Linux.
+- [x] Use a portable unpadded Tracker day. Verified 5 and 12 January on Windows and Linux at both display sizes.
 - [ ] Remove the temporary Pillow 9.5.0 pin once previews match. Run the suite on the Python version shipped with Trixie and verify the current Inky driver on real hardware. [#28](https://github.com/jerbzz/pi-eco-indicator/issues/28)
-- [ ] Reproduce the black background fault on the affected Inky model. Compare palette indices, driver output and a photograph of the physical display. [#38](https://github.com/jerbzz/pi-eco-indicator/issues/38)
+- [x] Compare SSD1608 and four-colour JD79661 palette mappings. On Windows with Python 3.13 and Pillow 13, Inky 2.8.0's real JD79661 `set_image()` preserved every index in all 14 frames at 250 × 122 with EEPROM and GPIO mocked.
+- [ ] Reproduce [#38](https://github.com/jerbzz/pi-eco-indicator/issues/38) on the affected pHAT. Record the EEPROM variant and driver version, then compare the saved frame, driver buffer and a photograph. The offline check did not reproduce a black background.
 
-**Checkpoint** — All four Inky modes render on current Pillow. Compare both orientations at 212 × 104 and 250 × 122, including Tracker with partial tomorrow data.
+**Offline checkpoint** — The suite produces 30 PNGs. It compares normal and inverted output pixel for pixel at 212 × 104 and 250 × 122 for carbon, import, export and four Tracker cases (both prices, electricity only, gas only or neither). The remaining two previews cover a late cheap period and Blinkt!.
 
 ## 3. Simplify the update path and protect cached data
 

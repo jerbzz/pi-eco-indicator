@@ -38,6 +38,24 @@ def slots(prices):
     ]
 
 
+def tracker_cases():
+    for label, electricity, gas in (
+        ("both", 27.5, 5.3), ("electricity", 27.5, None),
+        ("gas", None, 5.3), ("neither", None, None),
+    ):
+        rows = [("2026-01-12 00:00:00", 23.4, None, 6.1)]
+        if electricity is not None or gas is not None:
+            rows.insert(0, ("2026-01-13 00:00:00", electricity, None, gas))
+        yield label, rows
+
+
+def display_cases():
+    for mode in ("carbon", "agile_import", "agile_export"):
+        yield mode, mode, slots(PRICES * 2)
+    for label, rows in tracker_cases():
+        yield "tracker", f"tracker-{label}", rows
+
+
 class DisplayTests(unittest.TestCase):
     def check_preview(self, image, name):
         with Image.open(BASELINE / f"{name}.png") as reference:
@@ -64,7 +82,7 @@ class DisplayTests(unittest.TestCase):
         self.enterContext(patch("datetime.datetime", FixedClock))
         self.enterContext(patch("tzlocal.get_localzone", return_value=timezone.utc))
 
-    def render(self, mode, rows, name=None):
+    def capture(self, mode, rows):
         self.config["Mode"] = mode
         self.screen.reset_mock()
         render = eco_indicator.update_inky_tracker if mode == "tracker" else eco_indicator.update_inky
@@ -73,38 +91,66 @@ class DisplayTests(unittest.TestCase):
         self.screen.set_image.assert_called_once()
         self.screen.show.assert_called_once()
         image = self.screen.set_image.call_args.args[0].copy()
-        # The physical display maps palette indices to ink colours.
-        image.putpalette([255, 255, 255, 0, 0, 0, 255, 0, 0])
-        if name:
-            image.save(OUTPUT / f"{name}.png")
-            # Keep native previews. Compare with the Windows reference using the
-            # same font layout on systems where Pillow defaults to RAQM.
-            comparison = image
-            if features.check("raqm"):
-                basic = partial(ImageFont.truetype, layout_engine=ImageFont.Layout.BASIC)
-                with patch.object(ImageFont, "truetype", basic):
-                    comparison, _ = self.render(mode, rows)
-            self.check_preview(comparison, name)
         self.assertEqual(image.size, self.screen.resolution)
-        self.assertEqual(image.getextrema(), (0, 2))
-        self.assertGreater(image.histogram()[1], 0)
+        self.assertEqual(image.mode, "P")
+        inks = {self.screen.WHITE: (255, 255, 255), self.screen.BLACK: (0, 0, 0),
+                self.screen.RED: (255, 0, 0)}
+        self.assertEqual(set(image.tobytes()), set(inks))
+        self.assertGreater(image.histogram()[self.screen.WHITE], image.width * image.height // 2)
+        palette = bytearray(768)
+        for index, rgb in inks.items():
+            palette[index * 3:index * 3 + 3] = bytes(rgb)
+        image.putpalette(palette)
         return image, log.getvalue()
+
+    def render(self, mode, rows, name, *, baseline=True):
+        image, log = self.capture(mode, rows)
+        image.save(OUTPUT / f"{name}.png")
+        if not baseline:
+            return image, log
+        # Preserve native previews but match the reference font layout for comparison.
+        comparison = image
+        if features.check("raqm"):
+            basic = partial(ImageFont.truetype, layout_engine=ImageFont.Layout.BASIC)
+            with patch.object(ImageFont, "truetype", basic):
+                comparison, _ = self.capture(mode, rows)
+        self.check_preview(comparison, name)
+        return image, log
 
     def test_forecasts(self):
         for mode in ("carbon", "agile_import", "agile_export"):
             with self.subTest(mode=mode):
-                _, log = self.render(mode, slots(PRICES * 2), mode)
+                _, log = self.capture(mode, slots(PRICES * 2))
                 self.assertIn("23 mins until next slot", log)
                 self.screen.set_border.assert_called_once_with(2)
                 if mode != "carbon":
                     self.assertIn("Lowest value slot: -2p at 13:00", log)
 
-    def test_inverted(self):
+    def test_phat_layouts(self):
+        for width, height in ((212, 104), (250, 122)):
+            self.screen.WIDTH, self.screen.HEIGHT = self.screen.resolution = (width, height)
+            for mode, label, rows in display_cases():
+                with self.subTest(width=width, case=label):
+                    name = label if width == 212 else f"{label}-250"
+                    self.config["InkyPHAT"]["DisplayOrientation"] = "standard"
+                    normal, _ = self.render(mode, rows, name,
+                                            baseline=width == 212 or name == "carbon-250")
+                    self.config["InkyPHAT"]["DisplayOrientation"] = "inverted"
+                    inverted, _ = self.render(mode, rows, f"{name}-inverted",
+                                              baseline=name == "carbon-250")
+                    self.assertEqual(inverted.tobytes(), normal.rotate(180).tobytes())
+
+    def test_four_colour_phat(self):
+        # Inky JD79661 uses black=0, white=1, yellow=2, red=3. Compare
+        # visible colours with the SSD1608, which uses white=0, black=1, red=2.
         self.screen.WIDTH, self.screen.HEIGHT = self.screen.resolution = (250, 122)
-        normal, _ = self.render("carbon", slots(PRICES * 2), "carbon-250")
-        self.config["InkyPHAT"]["DisplayOrientation"] = "inverted"
-        inverted, _ = self.render("carbon", slots(PRICES * 2), "carbon-250-inverted")
-        self.assertEqual(inverted.tobytes(), normal.rotate(180).tobytes())
+        for mode, label, rows in display_cases():
+            with self.subTest(case=label):
+                reference, _ = self.capture(mode, rows)
+                with patch.multiple(self.screen, WHITE=1, BLACK=0, RED=3):
+                    actual, _ = self.capture(mode, rows)
+                    self.assertEqual(actual.convert("RGB").tobytes(),
+                                     reference.convert("RGB").tobytes())
 
     def test_current_window_search_omits_last_two_starts(self):
         prices = [30, 35] + [30] * 6 + [1] * 6
@@ -124,7 +170,7 @@ class DisplayTests(unittest.TestCase):
                 rows = [(f"{date:%Y-%m-%d} 00:00:00", 23.4, None, 6.1)]
                 with self.subTest(width=width, day=day), patch.object(sys.modules[__name__],
                                                                      "START", date):
-                    image, log = self.render("tracker", rows)
+                    image, log = self.capture("tracker", rows)
                     self.assertIn(f"Today is {date:%a} {day} {date:%b %Y}", log)
                     # Exclude Gas, Elec and the vertical divider.
                     header = image.crop((50, 0, width - 50, 20))
@@ -134,18 +180,11 @@ class DisplayTests(unittest.TestCase):
                     self.assertLess(bottom, header.height)
 
     def test_tracker(self):
-        today = ("2026-01-12 00:00:00", 23.4, None, 6.1)
-        for label, electricity, gas in (
-            ("both", 27.5, 5.3), ("electricity", 27.5, None),
-            ("gas", None, 5.3), ("neither", None, None),
-        ):
+        for label, rows in tracker_cases():
             with self.subTest(label=label):
-                rows = [today]
-                if electricity or gas:
-                    rows.insert(0, ("2026-01-13 00:00:00", electricity, None, gas))
-                _, log = self.render("tracker", rows, f"tracker-{label}")
-                self.assertEqual("No electricity data" in log, electricity is None)
-                self.assertEqual("No gas data" in log, gas is None)
+                _, log = self.capture("tracker", rows)
+                self.assertEqual("No electricity data" in log, label in ("gas", "neither"))
+                self.assertEqual("No gas data" in log, label in ("electricity", "neither"))
 
     def test_inky_demo_and_missing_hardware(self):
         self.eeprom.return_value = None
