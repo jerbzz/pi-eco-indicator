@@ -171,7 +171,8 @@ def update_inky_tracker(conf: dict, inky_data: dict, demo: bool):
         graph_x_width = 126 * x_scale_factor    
 
     today = datetime.now().date()
-    print("Today is " + today.strftime("%a %-d %b %Y"))
+    date_string = f"{today:%a} {today.day} {today:%b}"
+    print(f"Today is {date_string} {today:%Y}")
 
     tracker_latest_date = datetime.strptime(inky_data[0][0], "%Y-%m-%d %H:%M:%S") + timedelta(hours = 12)
     tracker_latest_date = tracker_latest_date.date()
@@ -219,7 +220,6 @@ def update_inky_tracker(conf: dict, inky_data: dict, demo: bool):
     draw.text((x_pos, y_pos), "Elec", inky_display.BLACK, font)
 
     font = ImageFont.truetype(RobotoBlack, size=int(15 * font_scale_factor))
-    date_string = today.strftime("%a %-d %b")
     width, height = draw.textsize(date_string, font)
     x_pos = (inky_display.WIDTH / 2) - (width / 2)
     draw.text((x_pos, y_pos), date_string, inky_display.BLACK, font)
