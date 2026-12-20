@@ -35,7 +35,7 @@ To repeat the extra driver check in a development environment, run `uv pip insta
 
 - [ ] Introduce one update command that loads configuration, reads the cache, fetches missing or overdue data, then renders. Keep the existing scripts and `--conf` option working during migration.
 - [ ] Separate configuration, API access, SQLite queries, calculations and display rendering into small modules. Keep hardware imports inside the hardware-specific code. Let the command-line entry point handle errors and exit codes.
-- [ ] Identify cached readings by source, product, region and UTC start time. Store the end time explicitly. Import and export currently overwrite each other, and Tracker can read unrelated rows. Keep legacy data intact and refetch rows whose origin cannot be determined.
+- [x] Key the disposable cache by source, product, region and UTC start time. Store the end time explicitly. Start with an empty `readings` table and fetch fresh data. No migration.
 - [ ] Filter by the selected dataset and validity period. Order rows explicitly and use named fields instead of positional tuple indices. Test mode and region changes, including a switch while offline. [#25](https://github.com/jerbzz/pi-eco-indicator/issues/25)
 - [ ] Centralise Octopus product codes. Check the actual import, export and Tracker products against the API. Resolve the unused `AgileCap` setting and document how old configurations map to products.
 - [ ] Cap retry delays and total elapsed time. The current 15 exponential sleeps can total over nine hours. Retry temporary failures, report permanent errors promptly and keep valid cached readings available.
