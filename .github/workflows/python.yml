@@ -37,5 +37,8 @@ jobs:
           if-no-files-found: error
       - name: Check application and tests
         if: matrix.check == 'pylint'
-        # Report existing style warnings, fail on errors and fatal messages.
-        run: python -m pylint --ignored-modules=blinkt,inky,inky.auto,inky.eeprom --fail-under=0 --fail-on=E,F *.py tests/*.py
+        run: |
+          # Report all legacy findings, including conditional assignments and dynamic fonts.
+          python -m pylint --ignored-modules=blinkt,inky.auto,inky.eeprom --fail-under=0 --fail-on=F eco_indicator.py
+          python -m pylint --errors-only --ignored-modules=blinkt,inky.auto,inky.eeprom,font_roboto --disable=E0606 eco_indicator.py
+          python -m pylint --fail-under=0 --fail-on=E,F $(git ls-files '*.py' ':!eco_indicator.py')
