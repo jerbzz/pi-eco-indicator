@@ -2,16 +2,8 @@
 Functions to support operation of the Blinkt and Inky displays
 """
 
-import yaml
-
-# Blinkt! defaults
-DEFAULT_BRIGHTNESS = 10
-DEFAULT_SLOTSPERPIXEL = 1
-
-# Inky pHAT defaults
-DEFAULT_HIGHPRICE = 30.0
-DEFAULT_LOWSLOTDURATION = 3
-DEFAULT_DATADURATION = 24
+from configuration import get_config as get_config
+from calculations import window_averages, graph_average, grouped_means
 
 def update_blinkt(conf: dict, blinkt_data: dict, demo: bool):
     """Recieve a parsed configuration file and price data from the database,
@@ -60,32 +52,15 @@ def update_blinkt(conf: dict, blinkt_data: dict, demo: bool):
 
         print("Displaying " + str(slots_per_pixel) + " slots per Blinkt! pixel.")
 
-        # group data into however many slots we are using per pixel
-        blinkt_data = [blinkt_data[i:i + slots_per_pixel] for i in range(0, len(blinkt_data), slots_per_pixel)]
-
-        # calculate the mean for the grouped data and replace the group with one list item
-        new_data = []
-
-        for group in blinkt_data:
-
-            total_sum = sum(item[tuple_idx] for item in group)
-            mean = round(total_sum / len(group),1)
-
-            first_item = list(group[0])
-            first_item[tuple_idx] = mean
-
-            new_data.append([tuple(first_item)])
-
-        blinkt_data = new_data
+        blinkt_data = grouped_means([row[tuple_idx] for row in blinkt_data], slots_per_pixel)
 
         if len(blinkt_data) < 8:
             print("Not enough data to fill the display - we will get dark pixels.")
 
         blinkt.clear()
         i = 0
-        for row in blinkt_data:
+        for slot_data in blinkt_data:
             for level, data in conf['Blinkt']['Colours'].items():
-                slot_data = row[0][tuple_idx]
                 if slot_data >= data[data_name]:
                     print(str(i) + ': ' + str(slot_data) + short_unit + ' -> ' + data['Name'])
                     blinkt.set_pixel(i, data['R'], data['G'], data['B'],
@@ -380,9 +355,7 @@ def update_inky(conf: dict, inky_data: dict, demo: bool):
     high_slot_duration = conf['InkyPHAT']['LowSlotDuration']
     num_high_slots = int(2 * high_slot_duration)
     inky_data_only = [slot_data[tuple_idx] for slot_data in inky_data]
-    high_slots_list = []
-    for i in range(0, len(inky_data_only) - num_high_slots - 1):
-        high_slots_list.append(sum(inky_data_only[i:i+num_high_slots])/num_high_slots)
+    high_slots_list = window_averages(inky_data_only, num_high_slots)
     high_slots_start_idx = high_slots_list.index(max(high_slots_list))
     high_slots_average = format_str.format(max(high_slots_list))
 
@@ -404,9 +377,7 @@ def update_inky(conf: dict, inky_data: dict, demo: bool):
     low_slot_duration = conf['InkyPHAT']['LowSlotDuration']
     num_low_slots = int(2 * low_slot_duration)
     inky_data_only = [slot_data[tuple_idx] for slot_data in inky_data]
-    low_slots_list = []
-    for i in range(0, len(inky_data_only) - num_low_slots - 1):
-        low_slots_list.append(sum(inky_data_only[i:i+num_low_slots])/num_low_slots)
+    low_slots_list = window_averages(inky_data_only, num_low_slots)
     low_slots_start_idx = low_slots_list.index(min(low_slots_list))
     low_slots_average = format_str.format(min(low_slots_list))
 
@@ -638,12 +609,7 @@ def update_inky(conf: dict, inky_data: dict, demo: bool):
                   inky_display.BLACK)
 
     # draw average line...
-    # extract just values from the list of tuples and put in descending order
-    slot_data_list = sorted(list(zip(*inky_data))[tuple_idx], reverse=True)
-    # now slice off the first (highest) 6 entries
-    del slot_data_list[:6]
-    # and calculate the mean
-    average_slot_data = sum(slot_data_list) / len(slot_data_list)
+    average_slot_data = graph_average(inky_data_only)
 
     average_line_ypos = graph_bottom - average_slot_data * graph_y_unit
 
@@ -695,110 +661,3 @@ def clear_display(conf: dict):
             inky_display.show()
 
         print('Done.')
-
-def deep_get(this_dict: dict, keys: str, default=None):
-    """
-    Example:
-        this_dict = {'meta': {'status': 'OK', 'status_code': 200}}
-        deep_get(this_dict, ['meta', 'status_code'])          # => 200
-        deep_get(this_dict, ['garbage', 'status_code'])       # => None
-        deep_get(this_dict, ['meta', 'garbage'], default='-') # => '-'
-    """
-    assert isinstance(keys, list)
-    if this_dict is None:
-        return default
-    if not keys:
-        return this_dict
-    return deep_get(this_dict.get(keys[0]), keys[1:], default)
-
-def get_config(filename: str) -> dict:
-    """
-    Read config file and do some basic checks that we have what we need.
-    If not, set sensible defaults or bail out.
-    """
-    try:
-        config_file = open(filename, 'r')
-    except FileNotFoundError as no_config:
-        raise SystemExit('Unable to find ' + filename) from no_config
-
-    try:
-        _config = yaml.safe_load(config_file)
-    except yaml.YAMLError as config_err:
-        raise SystemExit('Error reading configuration: ' + str(config_err)) from config_err
-
-    if 'DisplayType' not in _config:
-        raise SystemExit('Error: DisplayType not found in ' + filename)
-
-    if _config['DisplayType'] == 'blinkt':
-        print('Blinkt! display selected.')
-
-        conf_brightness = deep_get(_config, ['Blinkt', 'Brightness'])
-        if not (isinstance(conf_brightness, int) and 5 <= conf_brightness <= 100):
-            print('Misconfigured brightness value: ' + str(conf_brightness) +
-                  '. Using default of ' + str(DEFAULT_BRIGHTNESS) + '.')
-            _config['Blinkt']['Brightness'] = DEFAULT_BRIGHTNESS
-
-        conf_slotsperpixel = deep_get(_config, ['Blinkt', 'SlotsPerPixel'])
-        if not (isinstance(conf_slotsperpixel, int) and 1 <= conf_slotsperpixel <= 12):
-            print('Misconfigured slots per pixel value: ' + str(conf_slotsperpixel) +
-                  '. Using default of ' + str(DEFAULT_SLOTSPERPIXEL) + '.')
-            _config['Blinkt']['SlotsPerPixel'] = DEFAULT_SLOTSPERPIXEL
-
-        if len(_config['Blinkt']['Colours'].items()) < 2:
-            raise SystemExit('Error: Less than two colour levels found in ' + filename)
-
-    elif _config['DisplayType'] == 'inkyphat':
-        print('Inky pHAT display selected.')
-
-        if 'DisplayOrientation' not in _config['InkyPHAT']:
-            _config['InkyPHAT']['DisplayOrientation'] = 'standard'
-            print('Standard display orientation.')
-        elif _config['InkyPHAT']['DisplayOrientation'] == 'standard':
-            print('Standard display orientation.')
-        elif _config['InkyPHAT']['DisplayOrientation'] == 'inverted':
-            print('Inverted display orientation.')
-        else:
-            raise SystemExit('Error: Unknown display orientation found in ' + 
-                  filename + ': ' + _config['InkyPHAT']['DisplayOrientation'])
-
-        conf_highprice = deep_get(_config, ['InkyPHAT', 'HighPrice'])
-        if not (isinstance(conf_highprice, (int, float)) and 0 <= conf_highprice <= 35):
-            print('Misconfigured high price value: ' + str(conf_highprice) +
-                  '. Using default of ' + str(DEFAULT_HIGHPRICE) + '.')
-            _config['InkyPHAT']['HighPrice'] = DEFAULT_HIGHPRICE
-
-        conf_lowslotduration = deep_get(_config, ['InkyPHAT', 'LowSlotDuration'])
-        if not (conf_lowslotduration % 0.5 == 0 and 0.5 <= conf_lowslotduration <= 6):
-            print('Low slot duration misconfigured: ' + str(conf_lowslotduration) +
-                  ' (must be between 0.5 and 6 hours in half hour increments).' +
-                  ' Using default of ' + str(DEFAULT_LOWSLOTDURATION) + '.')
-            _config['InkyPHAT']['LowSlotDuration'] = DEFAULT_LOWSLOTDURATION
-
-        conf_dataduration = deep_get(_config, ['InkyPHAT', 'DataDuration'])
-        if not (isinstance(conf_dataduration, (int)) and 12 <= conf_highprice <= 48):
-            print('Data duration misconfigured: ' + str(conf_dataduration) +
-                  ' (must be between 12 and 48 hours).' +
-                  ' Using default of ' + str(DEFAULT_DATADURATION) + '.')
-            _config['InkyPHAT']['DataDuration'] = DEFAULT_DATADURATION
-
-    else:
-        raise SystemExit('Error: unknown DisplayType ' + _config['DisplayType'] + ' in ' + filename)
-
-    if 'Mode' not in _config:
-        raise SystemExit('Error: Mode not found in ' + filename)
-
-    if _config['Mode'] == 'agile_import':
-        print('Working in Octopus Agile import mode.')
-    elif _config['Mode'] == 'agile_export':
-        print('Working in Octopus Agile export mode.')
-    elif _config['Mode'] == 'carbon':
-        print('Working in carbon intensity mode.')
-    elif _config['Mode'] == 'tracker':
-        print('Working in Octopus Tracker mode.')
-    else:
-        raise SystemExit('Error: Unknown mode found in ' + filename + ': ' + _config['Mode'])
-
-    if 'DNORegion' not in _config:
-        raise SystemExit('Error: DNORegion not found in ' + filename)
-
-    return _config
