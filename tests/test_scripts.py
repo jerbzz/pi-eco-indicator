@@ -18,10 +18,10 @@ import indicator_cli
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def rates(start, price):
+def rates(start, price, duration=timedelta(minutes=30)):
     return {"results": [{
         "valid_from": start.strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "valid_to": (start + timedelta(minutes=30)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "valid_to": (start + duration).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "value_inc_vat": price,
     }]}
 
@@ -69,12 +69,33 @@ class ScriptTests(unittest.TestCase):
                 self.assertEqual(row.value, price)
 
     def test_tracker_combines_electricity_and_gas(self):
-        self.fetch("tracker", rates(self.start, 24.1), rates(self.start, 6.2))
+        day = timedelta(days=1)
+        self.fetch("tracker", rates(self.start, 24.1, day), rates(self.start, 6.2, day))
         self.assertIn("gas-tariffs", self.get.call_args.args[0])
         with patch.object(eco_indicator, "update_inky_tracker") as render:
             self.script("update_display.py")
             row, = render.call_args.args[1]
             self.assertEqual((row.value, row.gas), (24.1, 6.2))
+
+    @patch.object(eco_indicator, "update_inky_tracker")
+    def test_tracker_retries_only_the_failed_fuel(self, render):
+        day = timedelta(days=1)
+        self.fetch("tracker", rates(self.start, 20, day), rates(self.start, 6, day))
+        self.clock.now.return_value += timedelta(minutes=30)
+        response = Mock(status_code=200)
+        response.json.return_value = rates(self.start, 7, day)
+        self.get.side_effect = [Mock(status_code=404), response]
+        self.script("update.py")
+        row, = render.call_args.args[1]
+        self.assertEqual((row.value, row.gas), (20, 7))
+        self.get.reset_mock()
+        response.json.return_value = rates(self.start, 22, day)
+        self.get.side_effect = [response]
+        self.script("update.py")
+        self.get.assert_called_once()
+        self.assertIn("electricity-tariffs", self.get.call_args.args[0])
+        row, = render.call_args.args[1]
+        self.assertEqual((row.value, row.gas), (22, 7))
 
     def test_carbon_national_and_regional(self):
         forecast = [

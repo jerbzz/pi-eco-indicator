@@ -60,3 +60,19 @@ class FeedTests(unittest.TestCase):
             with self.assertRaises(FeedError):
                 fetch("url", time.monotonic() - 1)
             get.assert_not_called()
+
+    def test_stalled_request_cannot_hold_up_display(self):
+        # Simulate a worker that never delivers a result, even after the socket timeout.
+        with patch("api_client.Thread") as worker:
+            with self.assertRaisesRegex(FeedError, "deadline"):
+                fetch("url", time.monotonic() + 0.1)
+            worker.return_value.start.assert_called_once()
+
+    def test_invalid_json_closes_response_without_retry(self):
+        response = Mock(status_code=200)
+        response.json.side_effect = ValueError("invalid JSON")
+        with patch("requests.get", return_value=response) as get:
+            with self.assertRaisesRegex(FeedError, "invalid JSON"):
+                fetch("url", time.monotonic() + 20)
+            get.assert_called_once()
+            response.close.assert_called_once()

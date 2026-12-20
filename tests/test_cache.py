@@ -31,6 +31,12 @@ class CacheTests(unittest.TestCase):
         self.assertEqual([r.value for r in display_slots(self.db, [self.feed], NOW)], [0, 1])
         self.assertFalse(display_slots(self.db, [self.feed], NOW + 2 * HALF_HOUR))
 
+    def test_late_response_cannot_overwrite_newer_one(self):
+        save(self.db, self.feed, [Reading(NOW, NOW + HALF_HOUR, 15)], NOW)
+        save(self.db, self.feed, [Reading(NOW, NOW + HALF_HOUR, 10)], NOW - HALF_HOUR)
+        row, = display_slots(self.db, [self.feed], NOW)
+        self.assertEqual(row.value, 15)
+
     def test_partial_tracker(self):
         feeds = selected_feeds(dict(Mode="tracker", DNORegion="B"))
         day = timedelta(days=1)

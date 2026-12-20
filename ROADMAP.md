@@ -40,7 +40,7 @@ To repeat the extra driver check in a development environment, run `uv pip insta
 - [x] Limit network waits to 20 seconds per update, shared between Tracker fuels. Retry transient failures up to twice with one and two second delays. Keep valid cached readings.
 - [x] Handle partial and empty feeds. Report the latest end time from usable rows. Close configuration files, responses and database connections on success and failure.
 
-**Offline checkpoint** - Repeated imports are safe. A failed refresh uses matching valid data or shows "No current data" on Inky and clears Blinkt! LEDs. The combined command was exercised against live feeds with temporary SQLite storage and a simulated Inky. [#21](https://github.com/jerbzz/pi-eco-indicator/issues/21)
+**Phase 3 checkpoint** — The 44 tests cover repeated imports, delayed responses, individual Tracker fuel failures and offline switches. A failed refresh uses matching valid data or shows "No current data" on Inky and clears Blinkt! LEDs. The combined command was exercised against live feeds with temporary SQLite storage and a simulated Inky. [#21](https://github.com/jerbzz/pi-eco-indicator/issues/21)
 
 ## 4. Correct calculations and display behaviour
 
