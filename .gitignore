@@ -1,3 +1,6 @@
 __pycache__/
 test-images/
 .venv/
+/config.yaml
+/eco_indicator.sqlite*
+/eco_indicator.log

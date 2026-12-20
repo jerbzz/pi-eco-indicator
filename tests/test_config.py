@@ -5,7 +5,7 @@ from unittest.mock import mock_open, patch
 
 import yaml
 
-import eco_indicator
+import configuration
 
 
 class ConfigTests(unittest.TestCase):
@@ -15,7 +15,7 @@ class ConfigTests(unittest.TestCase):
     def load(self):
         contents = yaml.safe_dump(self.config, sort_keys=False)
         with patch("builtins.open", mock_open(read_data=contents)):
-            return eco_indicator.get_config("config.yaml")
+            return configuration.get_config("config.yaml")
 
     def test_example(self):
         config = self.load()
@@ -27,12 +27,12 @@ class ConfigTests(unittest.TestCase):
         for key in ("Mode", "DisplayType", "DNORegion"):
             with self.subTest(key=key), patch.dict(self.config):
                 del self.config[key]
-                with self.assertRaisesRegex(SystemExit, key):
+                with self.assertRaisesRegex(ValueError, key):
                     self.load()
 
     def test_unknown_mode(self):
         self.config["Mode"] = "unknown"
-        with self.assertRaisesRegex(SystemExit, "Unknown mode"):
+        with self.assertRaisesRegex(ValueError, "Unknown mode"):
             self.load()
 
     def test_blinkt_limits(self):

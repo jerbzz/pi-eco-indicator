@@ -12,6 +12,7 @@ import yaml
 from PIL import Image, ImageDraw, ImageFont, features
 
 import eco_indicator
+from reading_cache import Slot
 
 OUTPUT = Path("test-images")
 BASELINE = Path(__file__).with_name("baseline")
@@ -31,11 +32,17 @@ class FixedClock(datetime):
         return instant.replace(tzinfo=timezone.utc).astimezone(tz)
 
 
-def slots(prices):
-    return [
-        (str(START + timedelta(minutes=30 * index)), price, 100 + price * 4, None)
-        for index, price in enumerate(prices)
-    ]
+def slots(prices, mode="agile_import"):
+    start = START.replace(tzinfo=timezone.utc)
+    step = timedelta(minutes=30)
+    return [Slot(start + index * step, start + (index + 1) * step,
+                 100 + price * 4 if mode == "carbon" else price)
+            for index, price in enumerate(prices)]
+
+
+def tracker_day(day, electricity, gas):
+    start = datetime(2026, 1, day, tzinfo=timezone.utc)
+    return Slot(start, start + timedelta(days=1), electricity, gas)
 
 
 def tracker_cases():
@@ -43,15 +50,15 @@ def tracker_cases():
         ("both", 27.5, 5.3), ("electricity", 27.5, None),
         ("gas", None, 5.3), ("neither", None, None),
     ):
-        rows = [("2026-01-12 00:00:00", 23.4, None, 6.1)]
+        rows = [tracker_day(12, 23.4, 6.1)]
         if electricity is not None or gas is not None:
-            rows.insert(0, ("2026-01-13 00:00:00", electricity, None, gas))
+            rows.insert(0, tracker_day(13, electricity, gas))
         yield label, rows
 
 
 def display_cases():
     for mode in ("carbon", "agile_import", "agile_export"):
-        yield mode, mode, slots(PRICES * 2)
+        yield mode, mode, slots(PRICES * 2, mode)
     for label, rows in tracker_cases():
         yield "tracker", f"tracker-{label}", rows
 
@@ -119,10 +126,20 @@ class DisplayFixture(unittest.TestCase):
 
 
 class DisplayTests(DisplayFixture):
+    def test_unavailable_replaces_stale_content(self):
+        eco_indicator.show_unavailable(self.config)
+        self.screen.show.assert_called_once()
+        image = self.screen.set_image.call_args.args[0]
+        self.assertEqual(set(image.tobytes()), {self.screen.BLACK, self.screen.WHITE})
+        self.config["DisplayType"] = "blinkt"
+        eco_indicator.show_unavailable(self.config)
+        self.leds.clear.assert_called_once()
+        self.leds.show.assert_called_once()
+
     def test_forecasts(self):
         for mode in ("carbon", "agile_import", "agile_export"):
             with self.subTest(mode=mode):
-                _, log = self.capture(mode, slots(PRICES * 2))
+                _, log = self.capture(mode, slots(PRICES * 2, mode))
                 self.assertIn("23 mins until next slot", log)
                 self.screen.set_border.assert_called_once_with(2)
                 if mode != "carbon":
@@ -160,16 +177,18 @@ class DisplayTests(DisplayFixture):
         self.assertIn("Lowest 3 hours: average 10.7p/kWh at 12:00", log)
         self.screen.set_border.assert_called_once_with(0)
 
-    def test_current_short_forecast_error(self):
-        with self.assertRaisesRegex(ValueError, r"max\(\).*empty"):
-            eco_indicator.update_inky(self.config, slots(PRICES[:6]), False)
+    def test_short_forecast_shows_current_value(self):
+        for count in (1, 6):
+            with self.subTest(count=count):
+                _, log = self.capture("carbon", slots(PRICES[:count], "carbon"))
+                self.assertIn("240g. Forecast unavailable", log)
 
     def test_tracker_date(self):
         for width, height in ((212, 104), (250, 122)):
             self.screen.WIDTH, self.screen.HEIGHT = self.screen.resolution = (width, height)
             for day in (5, 12):
                 date = START.replace(day=day)
-                rows = [(f"{date:%Y-%m-%d} 00:00:00", 23.4, None, 6.1)]
+                rows = [tracker_day(day, 23.4, 6.1)]
                 with self.subTest(width=width, day=day), patch.object(sys.modules[__name__],
                                                                      "START", date):
                     image, log = self.capture("tracker", rows)
@@ -192,9 +211,9 @@ class DisplayTests(DisplayFixture):
         self.eeprom.return_value = None
         for render in (eco_indicator.update_inky, eco_indicator.update_inky_tracker):
             with self.subTest(renderer=render.__name__):
-                with self.assertRaisesRegex(SystemExit, "Demo mode not implemented"):
+                with self.assertRaisesRegex(ValueError, "Demo mode not implemented"):
                     render(self.config, [], True)
-                with self.assertRaisesRegex(SystemExit, "display not found"):
+                with self.assertRaisesRegex(ValueError, "display not found"):
                     render(self.config, [], False)
 
     def test_clear(self):
@@ -228,7 +247,7 @@ class DisplayTests(DisplayFixture):
         self.check_preview(image, "blinkt")
 
     def test_blinkt_carbon_threshold(self):
-        eco_indicator.update_blinkt(self.config, slots([25]), False)
+        eco_indicator.update_blinkt(self.config, slots([25], 'carbon'), False)
         self.leds.set_pixel.assert_called_once_with(0, 180, 100, 0, 0.1)
 
     def test_blinkt_demo(self):
@@ -238,7 +257,7 @@ class DisplayTests(DisplayFixture):
 
     def test_blinkt_unsupported_modes(self):
         self.config["Mode"] = "tracker"
-        with self.assertRaisesRegex(SystemExit, "Tracker not yet implemented"):
+        with self.assertRaisesRegex(ValueError, "Tracker not yet implemented"):
             eco_indicator.update_blinkt(self.config, [], False)
         # The supplied palette has Price and Carbon thresholds but no Export.
         self.config["Mode"] = "agile_export"

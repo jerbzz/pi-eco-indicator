@@ -34,13 +34,15 @@ def get_config(filename: str) -> dict:
         with open(filename, encoding="utf-8") as config_file:
             _config = yaml.safe_load(config_file)
     except FileNotFoundError as no_config:
-        raise SystemExit('Unable to find ' + filename) from no_config
+        raise ValueError('Unable to find ' + filename) from no_config
 
     except yaml.YAMLError as config_err:
-        raise SystemExit('Error reading configuration: ' + str(config_err)) from config_err
+        raise ValueError('Error reading configuration: ' + str(config_err)) from config_err
 
+    if not isinstance(_config, dict):
+        raise ValueError("Expected a YAML configuration mapping")
     if 'DisplayType' not in _config:
-        raise SystemExit('Error: DisplayType not found in ' + filename)
+        raise ValueError('Error: DisplayType not found in ' + filename)
 
     if _config['DisplayType'] == 'blinkt':
         print('Blinkt! display selected.')
@@ -58,7 +60,7 @@ def get_config(filename: str) -> dict:
             _config['Blinkt']['SlotsPerPixel'] = DEFAULT_SLOTSPERPIXEL
 
         if len(_config['Blinkt']['Colours'].items()) < 2:
-            raise SystemExit('Error: Less than two colour levels found in ' + filename)
+            raise ValueError('Error: Less than two colour levels found in ' + filename)
 
     elif _config['DisplayType'] == 'inkyphat':
         print('Inky pHAT display selected.')
@@ -71,7 +73,7 @@ def get_config(filename: str) -> dict:
         elif _config['InkyPHAT']['DisplayOrientation'] == 'inverted':
             print('Inverted display orientation.')
         else:
-            raise SystemExit('Error: Unknown display orientation found in ' +
+            raise ValueError('Error: Unknown display orientation found in ' +
                   filename + ': ' + _config['InkyPHAT']['DisplayOrientation'])
 
         conf_highprice = deep_get(_config, ['InkyPHAT', 'HighPrice'])
@@ -95,10 +97,10 @@ def get_config(filename: str) -> dict:
             _config['InkyPHAT']['DataDuration'] = DEFAULT_DATADURATION
 
     else:
-        raise SystemExit('Error: unknown DisplayType ' + _config['DisplayType'] + ' in ' + filename)
+        raise ValueError('Error: unknown DisplayType ' + _config['DisplayType'] + ' in ' + filename)
 
     if 'Mode' not in _config:
-        raise SystemExit('Error: Mode not found in ' + filename)
+        raise ValueError('Error: Mode not found in ' + filename)
 
     if _config['Mode'] == 'agile_import':
         print('Working in Octopus Agile import mode.')
@@ -109,9 +111,9 @@ def get_config(filename: str) -> dict:
     elif _config['Mode'] == 'tracker':
         print('Working in Octopus Tracker mode.')
     else:
-        raise SystemExit('Error: Unknown mode found in ' + filename + ': ' + _config['Mode'])
+        raise ValueError('Error: Unknown mode found in ' + filename + ': ' + _config['Mode'])
 
     if 'DNORegion' not in _config:
-        raise SystemExit('Error: DNORegion not found in ' + filename)
+        raise ValueError('Error: DNORegion not found in ' + filename)
 
     return _config

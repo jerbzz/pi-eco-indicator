@@ -31,17 +31,16 @@ To repeat the extra driver check in a development environment, run `uv pip insta
 ## 3. Simplify the update path and protect cached data
 
 - [x] Extract YAML loading and display calculations. Preserve the existing window bounds and dashed line behaviour until Phase 4.
-- [x] Check the public feeds on 20 December 2026 in region B. Import and export returned current rates. Both fuels on `SILVER-VAR-22-10-21` returned no rates. Both on `SILVER-26-12-18` returned current rates. Regional and national carbon responses were empty, so successful carbon parsing was tested with fixtures.
-
-- [ ] Introduce one update command that loads configuration, reads the cache, fetches missing or overdue data, then renders. Keep the existing scripts and `--conf` option working during migration.
-- [ ] Separate configuration, API access, SQLite queries, calculations and display rendering into small modules. Keep hardware imports inside the hardware-specific code. Let the command-line entry point handle errors and exit codes.
+- [x] Check the public feeds on 20 December 2026 in region B. Import and export returned current rates. Both fuels on `SILVER-VAR-22-10-21` returned no rates. Both on `SILVER-26-12-18` returned current rates. Current regional and national carbon responses were empty. Both historical API requests for 12 January 2026 returned 97 usable readings.
+- [x] Add `python update.py` to load settings, refresh missing or overdue data and render. Keep the separate store, display and clear commands and `--conf`.
+- [x] Separate configuration, feed access, SQLite, calculations and rendering. Hardware imports remain in the display module. The CLI reports errors and owns exit status.
 - [x] Key the disposable cache by source, product, region and UTC start time. Store the end time explicitly. Start with an empty `readings` table and fetch fresh data. No migration.
-- [ ] Filter by the selected dataset and validity period. Order rows explicitly and use named fields instead of positional tuple indices. Test mode and region changes, including a switch while offline. [#25](https://github.com/jerbzz/pi-eco-indicator/issues/25)
-- [ ] Centralise Octopus product codes. Check the actual import, export and Tracker products against the API. Resolve the unused `AgileCap` setting and document how old configurations map to products.
-- [ ] Cap retry delays and total elapsed time. The current 15 exponential sleeps can total over nine hours. Retry temporary failures, report permanent errors promptly and keep valid cached readings available.
-- [ ] Handle partial and empty responses, including carbon feeds with fewer than 48 entries. Remove the fixed index used in the import summary. Close files and database connections on every exit path.
+- [x] Select the current interval and subsequent contiguous readings in UTC order. Render named fields. Test offline mode, region and product changes and expiry during a request. [#25](https://github.com/jerbzz/pi-eco-indicator/issues/25)
+- [ ] Document the new product defaults and how old configurations map to products.
+- [x] Limit network waits to 20 seconds per update, shared between Tracker fuels. Retry transient failures up to twice with one and two second delays. Keep valid cached readings.
+- [x] Handle partial and empty feeds. Report the latest end time from usable rows. Close configuration files, responses and database connections on success and failure.
 
-**Checkpoint** — Repeated imports are safe. Switching between tariffs and regions cannot show another dataset's values. A failed refresh uses valid cached data or shows an explicit no-data state. [#21](https://github.com/jerbzz/pi-eco-indicator/issues/21)
+**Offline checkpoint** - Repeated imports are safe. A failed refresh uses matching valid data or shows "No current data" on Inky and clears Blinkt! LEDs. The combined command was exercised against live feeds with temporary SQLite storage and a simulated Inky. [#21](https://github.com/jerbzz/pi-eco-indicator/issues/21)
 
 ## 4. Correct calculations and display behaviour
 
