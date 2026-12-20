@@ -8,10 +8,12 @@ Work in small, reviewable commits. Keep refactoring separate from behaviour chan
 
 - [x] Run Pylint and unittest independently in GitHub Actions. The initial suite has 25 tests covering configuration, offline API responses, SQLite, command-line scripts and displays.
 - [x] Upload 11 PNG previews per successful baseline run. Inky previews capture the Pillow frames sent to the driver. The Blinkt! preview illustrates the requested LED colours at full brightness. [#31](https://github.com/jerbzz/pi-eco-indicator/issues/31)
-- [ ] Save representative baseline images before the workflow artefacts expire. Compare previews when rendering changes. Add checks for specific regressions where visual inspection alone could miss them.
-- [ ] Track the existing Pylint exceptions in `eco_indicator.py` for possibly unassigned variables and dynamically loaded Roboto fonts. Narrow or remove them as the underlying code changes.
+- [x] Preserve [all 11 reference images](tests/baseline) from commit `b997932` on Windows with Python 3.11 and Pillow 9.5.0. Compare decoded pixels on every run. Tests also check rotation, ink indices, border and LED commands.
+- [x] Record the two exceptions in the error-only Pylint pass for `eco_indicator.py`. E0606 covers mode-dependent values in Blinkt! and forecast rendering and resolution-dependent scaling in both Inky renderers. Remove it as those branches gain explicit fallbacks. E0611 affects dynamically exported `RobotoMedium` and `RobotoBlack`. The full pass still reports both diagnostics.
 
-Run `python -m unittest discover -s tests -v -b` from the repository root with the dependencies in `tests/requirements.txt`. The baseline uses Python 3.11 and Pillow 9.5.0 on Linux. Local previews appear in `test-images/`.
+From the repository root, run `uv venv --python 3.11`, then `uv pip install -r tests/requirements.txt`. On OneDrive add `--link-mode copy` to the install command. Run `.venv/Scripts/python.exe -m unittest discover -s tests -v -b` on Windows or `.venv/bin/python -m unittest discover -s tests -v -b` on Linux. No GPIO libraries are needed.
+
+Compare the generated `test-images/` with the references before accepting rendering changes. The automated check allows up to 5% changed pixels for font rasterisation differences. Review small labels separately. Only replace a reference after reviewing and explaining an intentional visual change.
 
 ## 2. Restore compatibility with current Python and Pillow
 

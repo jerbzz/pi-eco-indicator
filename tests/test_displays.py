@@ -13,6 +13,7 @@ from PIL import Image, ImageDraw
 import eco_indicator
 
 OUTPUT = Path("test-images")
+BASELINE = Path(__file__).with_name("baseline")
 START = datetime(2026, 1, 12, 9, 0)
 PRICES = [35, 32, 28, 22, 16, 12, 7, 4, -2, 3, 7, 12,
           15, 18, 22, 25, 29, 33, 40, 44, 38, 30, 23, 20]
@@ -37,6 +38,17 @@ def slots(prices):
 
 
 class DisplayTests(unittest.TestCase):
+    def check_preview(self, image, name):
+        image.save(OUTPUT / f"{name}.png")
+        with Image.open(BASELINE / f"{name}.png") as reference:
+            self.assertEqual(image.size, reference.size)
+            # Compare visible pixels, independent of PNG encoding or palette order.
+            expected = reference.convert("RGB").tobytes()
+            actual = image.convert("RGB").tobytes()
+            changed = sum(actual[i:i+3] != expected[i:i+3] for i in range(0, len(actual), 3))
+            # Allow small differences in glyph rasterisation between FreeType builds.
+            self.assertLessEqual(changed, image.width * image.height * 0.05, name)
+
     def setUp(self):
         OUTPUT.mkdir(exist_ok=True)
         self.config = yaml.safe_load(Path("config.yaml.default").read_text())
@@ -63,7 +75,7 @@ class DisplayTests(unittest.TestCase):
         image = self.screen.set_image.call_args.args[0].copy()
         # The physical display maps palette indices to ink colours.
         image.putpalette([255, 255, 255, 0, 0, 0, 255, 0, 0])
-        image.save(OUTPUT / f"{name}.png")
+        self.check_preview(image, name)
         self.assertEqual(image.size, self.screen.resolution)
         self.assertEqual(image.getextrema(), (0, 2))
         self.assertGreater(image.histogram()[1], 0)
@@ -145,7 +157,7 @@ class DisplayTests(unittest.TestCase):
         for command in calls:
             index, red, green, blue, _ = command.args
             draw.ellipse((40*index+4, 4, 40*index+35, 35), fill=(red, green, blue))
-        image.save(OUTPUT / "blinkt.png")
+        self.check_preview(image, "blinkt")
 
     def test_blinkt_carbon_threshold(self):
         eco_indicator.update_blinkt(self.config, slots([25]), False)
