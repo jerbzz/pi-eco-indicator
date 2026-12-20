@@ -149,7 +149,7 @@ class DisplayTests(unittest.TestCase):
 
     def test_blinkt_carbon_threshold(self):
         eco_indicator.update_blinkt(self.config, slots([25]), False)
-        self.leds.set_pixel.assert_called_once_with(0, 255, 255, 0, 0.1)
+        self.leds.set_pixel.assert_called_once_with(0, 180, 100, 0, 0.1)
 
     def test_blinkt_demo(self):
         eco_indicator.update_blinkt(self.config, [], True)
