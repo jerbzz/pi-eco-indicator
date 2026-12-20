@@ -56,7 +56,7 @@ def display_cases():
         yield "tracker", f"tracker-{label}", rows
 
 
-class DisplayTests(unittest.TestCase):
+class DisplayFixture(unittest.TestCase):
     def check_preview(self, image, name):
         with Image.open(BASELINE / f"{name}.png") as reference:
             self.assertEqual(image.size, reference.size)
@@ -117,6 +117,8 @@ class DisplayTests(unittest.TestCase):
         self.check_preview(comparison, name)
         return image, log
 
+
+class DisplayTests(DisplayFixture):
     def test_forecasts(self):
         for mode in ("carbon", "agile_import", "agile_export"):
             with self.subTest(mode=mode):

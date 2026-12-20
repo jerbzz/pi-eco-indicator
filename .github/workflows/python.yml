@@ -34,6 +34,12 @@ jobs:
       - name: Run characterisation tests
         if: matrix.check == 'unittest'
         run: python -m unittest discover -s tests -v -b
+      - name: Install image conversion code without Pi GPIO dependencies
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
+        run: python -m pip install --no-deps inky==2.8.0 numpy
+      - name: Check pHAT driver buffers
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13' && matrix.check == 'unittest'
+        run: python -m unittest discover -s tests -p check_inky.py -v -b
       - name: Upload screen previews
         if: always() && matrix.check == 'unittest'
         uses: actions/upload-artifact@v6
