@@ -1,0 +1,8 @@
+# Python 3.11. Tracker still calls ImageDraw.textsize, removed in Pillow 10.
+Pillow==9.5.0
+font-roboto==0.0.1
+PyYAML>=6,<7
+requests>=2.31,<3
+tzlocal>=5,<6
+pytz
+pylint>=4,<5

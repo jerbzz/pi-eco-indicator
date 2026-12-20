@@ -1,0 +1,41 @@
+name: Python checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [unittest, pylint]
+    name: ${{ matrix.check }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: tests/requirements.txt
+      - run: python -m pip install -r tests/requirements.txt
+      - name: Run characterisation tests
+        if: matrix.check == 'unittest'
+        run: python -m unittest discover -s tests -v -b
+      - name: Upload screen previews
+        if: always() && matrix.check == 'unittest'
+        uses: actions/upload-artifact@v6
+        with:
+          name: screen-previews-${{ github.run_attempt }}
+          path: test-images/*.png
+          if-no-files-found: error
+      - name: Check application and tests
+        if: matrix.check == 'pylint'
+        # Report existing style warnings, fail on errors and fatal messages.
+        run: python -m pylint --ignored-modules=blinkt,inky,inky.auto,inky.eeprom --fail-under=0 --fail-on=E,F *.py tests/*.py
